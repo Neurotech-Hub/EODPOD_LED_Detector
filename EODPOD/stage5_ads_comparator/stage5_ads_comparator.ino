@@ -88,7 +88,7 @@ static double   calM2       = 0.0;
 static bool  calibrated   = false;
 static float baseline_mV  = 0.0f;
 static float stddev_mV    = 0.0f;
-static float factor       = 1.5f;
+static float factor       = 2.0f;
 static float threshold_mV = 0.0f;
 
 // ── Comparator state ──────────────────────────────────────────────────────────

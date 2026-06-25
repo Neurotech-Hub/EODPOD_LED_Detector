@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/serial_plotter/.venv/Scripts/python.exe"
+    },
+    {
+      "name": "Stage 6 Serial Plotter GUI",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/serial_plotter/stage6_serial_plotter_gui.py",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/serial_plotter/.venv/Scripts/python.exe"
+    }
+  ]
+}
