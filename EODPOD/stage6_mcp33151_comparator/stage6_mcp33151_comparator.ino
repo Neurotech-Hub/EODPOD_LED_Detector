@@ -49,7 +49,7 @@
  *   comp_out is printed as threshold_mV when HIGH, 0 when LOW.
  *
  * Serial commands (Serial Monitor, line ending LF or NL):
- *   factor <x>   threshold multiplier x>=0 (default 1.5); threshold = x * stddev
+ *   factor <x>   threshold multiplier x>=0 (default 3.0); threshold = x * stddev
  *   hyst   <x>   hysteresis factor 0..1 (default 0.5)
  *   rate   <ms>  sample/print interval in ms (default 1)
  *   cal          re-run 5-second calibration (blocks loop)
@@ -164,7 +164,7 @@ static void startCalibration() {
   calM2       = 0.0;
   baseline_mV = 0.0f;
 
-  Serial.println(F("# Calibration started - hold still for 5 seconds..."));
+  // Serial.println(F("# Calibration started - hold still for 5 seconds..."));
 }
 
 // ── Button poll: falling-edge detect with debounce ────────────────────────────
@@ -188,27 +188,27 @@ static void pollButton() {
 
 // ── Help ──────────────────────────────────────────────────────────────────────
 static void printHelp() {
-  Serial.println(F("# --- MCP33151 Comparator ---"));
-  Serial.print(  F("#  VREF    : ")); Serial.print(VREF_V, 3);   Serial.println(F(" V (LT1790-2.048)"));
-  Serial.print(  F("#  LSB     : ")); Serial.print(MV_PER_LSB, 4); Serial.println(F(" mV"));
-  Serial.print(  F("#  Range   : 0 .. ")); Serial.print(VREF_V * 1000.0f, 1); Serial.println(F(" mV"));
-  Serial.println(F("# --- Commands ---"));
-  Serial.println(F("#  factor <x>  threshold = x * stddev (x>=0, default 2.0)"));
-  Serial.println(F("#  hyst   <x>  comp OFF when signal < threshold * x (default 0.5)"));
-  Serial.println(F("#  rate   <ms> sample/print interval in ms (default 1)"));
-  Serial.println(F("#  cal         re-run 5-second calibration"));
-  Serial.println(F("#  ? or h      this help"));
-  Serial.println(F("# Press CAL button (pin 5) to start 5-second baseline calibration."));
-  Serial.println(F("# --- Current settings ---"));
-  Serial.print(F("#  factor      = ")); Serial.println(factor, 3);
-  Serial.print(F("#  hyst_factor = ")); Serial.println(hyst_factor, 3);
-  Serial.print(F("#  rate        = ")); Serial.print(printInterMs); Serial.println(F(" ms"));
+  // Serial.println(F("# --- MCP33151 Comparator ---"));
+  // Serial.print(  F("#  VREF    : ")); Serial.print(VREF_V, 3);   Serial.println(F(" V (LT1790-2.048)"));
+  // Serial.print(  F("#  LSB     : ")); Serial.print(MV_PER_LSB, 4); Serial.println(F(" mV"));
+  // Serial.print(  F("#  Range   : 0 .. ")); Serial.print(VREF_V * 1000.0f, 1); Serial.println(F(" mV"));
+  // Serial.println(F("# --- Commands ---"));
+  // Serial.println(F("#  factor <x>  threshold = x * stddev (x>=0, default 2.0)"));
+  // Serial.println(F("#  hyst   <x>  comp OFF when signal < threshold * x (default 0.5)"));
+  // Serial.println(F("#  rate   <ms> sample/print interval in ms (default 1)"));
+  // Serial.println(F("#  cal         re-run 5-second calibration"));
+  // Serial.println(F("#  ? or h      this help"));
+  // Serial.println(F("# Press CAL button (pin 5) to start 5-second baseline calibration."));
+  // Serial.println(F("# --- Current settings ---"));
+  // Serial.print(F("#  factor      = ")); Serial.println(factor, 3);
+  // Serial.print(F("#  hyst_factor = ")); Serial.println(hyst_factor, 3);
+  // Serial.print(F("#  rate        = ")); Serial.print(printInterMs); Serial.println(F(" ms"));
   if (calibrated) {
-    Serial.print(F("#  baseline_mV  = ")); Serial.print(baseline_mV,  2); Serial.println(F(" mV"));
-    Serial.print(F("#  stddev_mV    = ")); Serial.print(stddev_mV,    2); Serial.println(F(" mV"));
-    Serial.print(F("#  threshold_mV = ")); Serial.print(threshold_mV, 2); Serial.println(F(" mV"));
+    // Serial.print(F("#  baseline_mV  = ")); Serial.print(baseline_mV,  2); Serial.println(F(" mV"));
+    // Serial.print(F("#  stddev_mV    = ")); Serial.print(stddev_mV,    2); Serial.println(F(" mV"));
+    // Serial.print(F("#  threshold_mV = ")); Serial.print(threshold_mV, 2); Serial.println(F(" mV"));
   } else {
-    Serial.println(F("#  Not calibrated. Press CAL button or type 'cal'."));
+    // Serial.println(F("#  Not calibrated. Press CAL button or type 'cal'."));
   }
 }
 
@@ -232,10 +232,10 @@ static void pollSerial() {
         if (f >= 0.0f) {
           factor       = f;
           threshold_mV = factor * stddev_mV;
-          Serial.print(F("# factor set: "));     Serial.println(factor, 3);
-          Serial.print(F("# threshold_mV = "));  Serial.println(threshold_mV, 2);
+          // Serial.print(F("# factor set: "));     Serial.println(factor, 3);
+          // Serial.print(F("# threshold_mV = "));  Serial.println(threshold_mV, 2);
         } else {
-          Serial.println(F("# factor must be >= 0"));
+          // Serial.println(F("# factor must be >= 0"));
         }
         continue;
       }
@@ -243,11 +243,11 @@ static void pollSerial() {
         float h = atof(p + 5);
         if (h >= 0.0f && h <= 1.0f) {
           hyst_factor = h;
-          Serial.print(F("# hyst_factor set: ")); Serial.println(hyst_factor, 3);
-          Serial.print(F("# comp OFF below: "));  Serial.print(threshold_mV * hyst_factor, 2);
-          Serial.println(F(" mV (signal)"));
+          // Serial.print(F("# hyst_factor set: ")); Serial.println(hyst_factor, 3);
+          // Serial.print(F("# comp OFF below: "));  Serial.print(threshold_mV * hyst_factor, 2);
+          // Serial.println(F(" mV (signal)"));
         } else {
-          Serial.println(F("# hyst must be between 0.0 and 1.0"));
+          // Serial.println(F("# hyst must be between 0.0 and 1.0"));
         }
         continue;
       }
@@ -255,7 +255,7 @@ static void pollSerial() {
         uint32_t r = (uint32_t)atol(p + 5);
         if (r == 0) r = 1;
         printInterMs = r;
-        Serial.print(F("# rate set: ")); Serial.print(printInterMs); Serial.println(F(" ms"));
+        // Serial.print(F("# rate set: ")); Serial.print(printInterMs); Serial.println(F(" ms"));
         continue;
       }
       if (strncasecmp(p, "cal", 3) == 0 && (p[3] == '\0' || p[3] == '\r')) {
@@ -263,7 +263,7 @@ static void pollSerial() {
         continue;
       }
 
-      Serial.println(F("# unknown command - type ? for help"));
+      // Serial.println(F("# unknown command - type ? for help"));
       continue;
     }
     if (cmdLen < sizeof(cmdBuf) - 1)
@@ -298,15 +298,15 @@ void setup() {
     delayMicroseconds(10);
   }
 
-  Serial.println();
-  Serial.println(F("# Stage 6 | MCP33151 14-bit SAR ADC (SPI) | ItsyBitsy 32u4 5V"));
-  Serial.print(  F("# CS=pin ")); Serial.print(ADC_CS_PIN);
-  Serial.print(  F("  SIG=pin ")); Serial.print(SIG_PIN);
-  Serial.print(  F("  THRESH=pin ")); Serial.print(THRESH_PIN);
-  Serial.print(  F("  CAL=pin ")); Serial.println(CAL_BTN_PIN);
+  // Serial.println();
+  // Serial.println(F("# Stage 6 | MCP33151 14-bit SAR ADC (SPI) | ItsyBitsy 32u4 5V"));
+  // Serial.print(  F("# CS=pin ")); Serial.print(ADC_CS_PIN);
+  // Serial.print(  F("  SIG=pin ")); Serial.print(SIG_PIN);
+  // Serial.print(  F("  THRESH=pin ")); Serial.print(THRESH_PIN);
+  // Serial.print(  F("  CAL=pin ")); Serial.println(CAL_BTN_PIN);
 
   printHelp();
-  Serial.println(F("time_ms,adc_mV,baseline_mV,threshold_mV,signal_mV,comp_out,sample_us"));
+  // Serial.println(F("time_ms,adc_mV,baseline_mV,threshold_mV,signal_mV,comp_out,sample_us"));
 }
 
 // ── Loop ──────────────────────────────────────────────────────────────────────
@@ -336,12 +336,12 @@ void loop() {
       threshold_mV = factor * stddev_mV;
       calibrated   = true;
 
-      Serial.print(F("# Calibration complete."));
-      Serial.print(F("  n="));            Serial.print(calCount);
-      Serial.print(F("  baseline="));     Serial.print(baseline_mV, 1);
-      Serial.print(F(" mV  stddev="));    Serial.print(stddev_mV, 2);
-      Serial.print(F(" mV  threshold="));  Serial.print(threshold_mV, 2);
-      Serial.println(F(" mV  -- comparator armed."));
+      // Serial.print(F("# Calibration complete."));
+      // Serial.print(F("  n="));            Serial.print(calCount);
+      // Serial.print(F("  baseline="));     Serial.print(baseline_mV, 1);
+      // Serial.print(F(" mV  stddev="));    Serial.print(stddev_mV, 2);
+      // Serial.print(F(" mV  threshold="));  Serial.print(threshold_mV, 2);
+      // Serial.println(F(" mV  -- comparator armed."));
 
       digitalWrite(THRESH_PIN, HIGH);   // threshold is now set and active
     }
@@ -366,17 +366,17 @@ void loop() {
   lastPrintMs = now;
 
   // ── CSV: time_ms,adc_mV,baseline_mV,threshold_mV,signal_mV,comp_out,sample_us
-  Serial.print(now);
-  Serial.print(',');
-  Serial.print(adc_mV, 1);
-  Serial.print(',');
-  Serial.print(baseline_mV, 2);
-  Serial.print(',');
-  Serial.print(threshold_mV, 2);
-  Serial.print(',');
-  Serial.print(signal_mV, 1);
-  Serial.print(',');
-  Serial.print(comp_out, 0);
-  Serial.print(',');
-  Serial.println(sample_us);
+  // Serial.print(now);
+  // Serial.print(',');
+  // Serial.print(adc_mV, 1);
+  // Serial.print(',');
+  // Serial.print(baseline_mV, 2);
+  // Serial.print(',');
+  // Serial.print(threshold_mV, 2);
+  // Serial.print(',');
+  // Serial.print(signal_mV, 1);
+  // Serial.print(',');
+  // Serial.print(comp_out, 0);
+  // Serial.print(',');
+  // Serial.println(sample_us);
 }
