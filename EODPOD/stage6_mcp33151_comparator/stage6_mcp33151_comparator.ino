@@ -23,6 +23,14 @@
  * Digital output: pin 12 (SIG_PIN)    -- HIGH when signal exceeds threshold.
  *                 pin 9  (THRESH_PIN) -- HIGH when comparator is armed (calibrated).
  *
+ * Onboard LED (pin 13, red):
+ *   Startup  -- short blink pattern, then off until the first calibration.
+ *   Baseline -- blinks for the 5-second calibration window.
+ *   Running  -- steady ON once the baseline is locked (device is working).
+ *   Recal    -- blinks again for the new window, then returns to steady ON.
+ *   Command  -- two short winks when factor, hyst, rate, or help is accepted.
+ *              A rejected value does not wink. "cal" uses the baseline blink.
+ *
  * MCP33151 wiring (U3, from schematic):
  *   CNVST/CS  (pin 6)  --> ItsyBitsy pin 11 (CS)
  *   SCLK      (pin 8)  --> SCK
@@ -49,7 +57,7 @@
  *   comp_out is printed as threshold_mV when HIGH, 0 when LOW.
  *
  * Serial commands (Serial Monitor, line ending LF or NL):
- *   factor <x>   threshold multiplier x>=0 (default 3.0); threshold = x * stddev
+ *   factor <x>   threshold multiplier x>=0 (default 5.0); threshold = x * stddev
  *   hyst   <x>   hysteresis factor 0..1 (default 0.5)
  *   rate   <ms>  sample/print interval in ms (default 1)
  *   cal          re-run 5-second calibration (blocks loop)
@@ -70,6 +78,7 @@ static const uint8_t ADC_CS_PIN  = 11;   // MCP33151 CNVST/CS
 static const uint8_t SIG_PIN     = 12;   // HIGH when signal exceeds threshold
 static const uint8_t THRESH_PIN  =  9;   // HIGH when comparator is armed (calibrated)
 static const uint8_t CAL_BTN_PIN =  5;   // CAL button (SWITCH net, active LOW)
+static const uint8_t LED_PIN     = 13;   // ItsyBitsy 32u4 onboard red LED (active HIGH)
 
 // ── MCP33151 constants ───────────────────────────────────────────────────────
 static const float    VREF_V      = 2.048f;
@@ -83,6 +92,9 @@ static const SPISettings adcSPI(8000000, MSBFIRST, SPI_MODE0);
 // ── Calibration parameters ────────────────────────────────────────────────────
 static const uint32_t CAL_WINDOW_MS = 5000;
 static const uint32_t DEBOUNCE_MS   = 50;
+static const uint32_t CAL_BLINK_MS  = 120;   // onboard LED half-period during baseline
+static const uint32_t ACK_HALF_MS   = 60;    // each half of a command-ack wink
+static const uint8_t  ACK_BLINKS    = 2;
 
 // ── Welford online accumulator ────────────────────────────────────────────────
 static bool     calibrating = false;
@@ -95,7 +107,7 @@ static double   calM2       = 0.0;
 static bool  calibrated   = false;
 static float baseline_mV  = 0.0f;
 static float stddev_mV    = 0.0f;
-static float factor       = 3.0f;
+static float factor       = 5.0f;
 static float threshold_mV = 0.0f;
 
 // ── Comparator state ──────────────────────────────────────────────────────────
@@ -110,6 +122,12 @@ static uint32_t lastPrintMs  = 0;
 static bool     lastBtnState   = HIGH;
 static uint32_t lastDebounceMs = 0;
 
+// ── Onboard LED ───────────────────────────────────────────────────────────────
+static bool     ledOn          = false;
+static uint32_t ledToggleMs    = 0;
+static uint8_t  ackTogglesLeft = 0;   // non-zero while a command ack is playing
+static uint32_t ackToggleMs    = 0;
+
 // ── Serial command buffer ─────────────────────────────────────────────────────
 static char    cmdBuf[32];
 static uint8_t cmdLen = 0;
@@ -121,6 +139,9 @@ static void     startCalibration();
 static void     pollButton();
 static void     printHelp();
 static void     pollSerial();
+static void     startupLedDance();
+static void     ackCommand();
+static void     updateStatusLed(uint32_t now);
 
 // ── MCP33151 single-shot read ─────────────────────────────────────────────────
 static uint16_t readMCP33151Raw() {
@@ -164,7 +185,67 @@ static void startCalibration() {
   calM2       = 0.0;
   baseline_mV = 0.0f;
 
+  ledOn       = true;
+  ledToggleMs = millis();
+  digitalWrite(LED_PIN, HIGH);
+
   // Serial.println(F("# Calibration started - hold still for 5 seconds..."));
+}
+
+// ── Onboard LED: boot dance, blink while baseline is taken, solid when armed ─
+static void startupLedDance() {
+  // Quick-quick-quick, a pause, then one longer pulse. Ends off.
+  static const uint16_t stepsMs[] = {50, 50, 50, 50, 50, 180, 280, 80};
+  for (uint8_t i = 0; i < sizeof(stepsMs) / sizeof(stepsMs[0]); i++) {
+    bool on = (i % 2) == 0;
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    delay(stepsMs[i]);
+  }
+  ledOn = false;
+  digitalWrite(LED_PIN, LOW);
+}
+
+// Two short winks. Inverts the current LED so it shows against solid ON or OFF.
+// Does not block; updateStatusLed() finishes the pattern between ADC samples.
+static void ackCommand() {
+  ackTogglesLeft = ACK_BLINKS * 2;
+  ackToggleMs    = millis();
+  digitalWrite(LED_PIN, ledOn ? LOW : HIGH);
+}
+
+static void updateStatusLed(uint32_t now) {
+  if (ackTogglesLeft > 0) {
+    if (now - ackToggleMs < ACK_HALF_MS) return;
+    ackToggleMs = now;
+    ackTogglesLeft--;
+    // Odd counts are the gaps (status level). Even counts are the winks.
+    // Count 0 is the end: leave the LED on its status level.
+    bool on = (ackTogglesLeft == 0 || (ackTogglesLeft & 1)) ? ledOn : !ledOn;
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    return;
+  }
+
+  if (calibrating) {
+    if (now - ledToggleMs >= CAL_BLINK_MS) {
+      ledToggleMs = now;
+      ledOn = !ledOn;
+      digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    }
+    return;
+  }
+
+  if (calibrated) {
+    if (!ledOn) {
+      ledOn = true;
+      digitalWrite(LED_PIN, HIGH);
+    }
+    return;
+  }
+
+  if (ledOn) {
+    ledOn = false;
+    digitalWrite(LED_PIN, LOW);
+  }
 }
 
 // ── Button poll: falling-edge detect with debounce ────────────────────────────
@@ -225,13 +306,14 @@ static void pollSerial() {
       while (*p == ' ') p++;
       if (*p == '\0') continue;
 
-      if (*p == '?' || *p == 'h' || *p == 'H') { printHelp(); continue; }
+      if (*p == '?' || *p == 'h' || *p == 'H') { printHelp(); ackCommand(); continue; }
 
       if (strncasecmp(p, "factor", 6) == 0 && (p[6] == ' ' || p[6] == '\t')) {
         float f = atof(p + 7);
         if (f >= 0.0f) {
           factor       = f;
           threshold_mV = factor * stddev_mV;
+          ackCommand();
           // Serial.print(F("# factor set: "));     Serial.println(factor, 3);
           // Serial.print(F("# threshold_mV = "));  Serial.println(threshold_mV, 2);
         } else {
@@ -243,6 +325,7 @@ static void pollSerial() {
         float h = atof(p + 5);
         if (h >= 0.0f && h <= 1.0f) {
           hyst_factor = h;
+          ackCommand();
           // Serial.print(F("# hyst_factor set: ")); Serial.println(hyst_factor, 3);
           // Serial.print(F("# comp OFF below: "));  Serial.print(threshold_mV * hyst_factor, 2);
           // Serial.println(F(" mV (signal)"));
@@ -255,6 +338,7 @@ static void pollSerial() {
         uint32_t r = (uint32_t)atol(p + 5);
         if (r == 0) r = 1;
         printInterMs = r;
+        ackCommand();
         // Serial.print(F("# rate set: ")); Serial.print(printInterMs); Serial.println(F(" ms"));
         continue;
       }
@@ -275,6 +359,10 @@ static void pollSerial() {
 
 // ── Setup ─────────────────────────────────────────────────────────────────────
 void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
+  startupLedDance();   // visible immediately, before the USB serial wait
+
   Serial.begin(115200);
   while (!Serial && millis() < 3000) {}   // wait for USB CDC (up to 3 s)
 
@@ -335,6 +423,8 @@ void loop() {
       stddev_mV    = (calCount > 1) ? sqrtf((float)(calM2 / (double)calCount)) : 0.0f;
       threshold_mV = factor * stddev_mV;
       calibrated   = true;
+      ledOn        = true;
+      digitalWrite(LED_PIN, HIGH);   // solid: baseline locked, device is working
 
       // Serial.print(F("# Calibration complete."));
       // Serial.print(F("  n="));            Serial.print(calCount);
@@ -361,6 +451,8 @@ void loop() {
   }
 
   float comp_out = comp_state ? threshold_mV : 0.0f;
+
+  updateStatusLed(now);
 
   if (now - lastPrintMs < printInterMs) return;
   lastPrintMs = now;
